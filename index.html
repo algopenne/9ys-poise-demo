@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cultivator Poise & Hit React Simulator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome for sleek icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap');
+    
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background-color: #0d0f14;
+    }
+    
+    .code-font {
+      font-family: 'Fira Code', monospace;
+    }
+
+    /* Unreal Engine grid test floor style */
+    .unreal-grid {
+      background-size: 40px 40px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-position: center;
+    }
+
+    /* Hit React Animations mimicking baked Root Motion */
+    @keyframes idle-ground {
+      0%, 100% { transform: translateY(0) scaleY(1); }
+      50% { transform: translateY(1px) scaleY(0.99); }
+    }
+
+    /* Hit React Tiers */
+    .react-tier-1 {
+      animation: tier1 0.2s ease-out forwards !important;
+    }
+    @keyframes tier1 {
+      0% { transform: translate(0px, var(--y-offset)) rotate(0deg); filter: brightness(1.8) drop-shadow(0 0 8px rgba(255,255,255,0.8)); }
+      50% { transform: translate(-8px, var(--y-offset)) rotate(-1deg); }
+      100% { transform: translate(0px, var(--y-offset)) rotate(0deg); }
+    }
+
+    .react-tier-2 {
+      animation: tier2 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards !important;
+    }
+    @keyframes tier2 {
+      0% { transform: translate(0px, var(--y-offset)); filter: brightness(2) drop-shadow(0 0 12px rgba(234,179,8,0.8)); }
+      20% { transform: translate(-25px, var(--y-offset)) rotate(-3deg); }
+      100% { transform: translate(0px, var(--y-offset)); }
+    }
+
+    .react-tier-3 {
+      animation: tier3 0.5s cubic-bezier(0.1, 0.8, 0.2, 1) forwards !important;
+    }
+    @keyframes tier3 {
+      0% { transform: translate(0px, var(--y-offset)); filter: brightness(2.2) drop-shadow(0 0 15px rgba(249,115,22,0.9)); }
+      15% { transform: translate(-55px, calc(var(--y-offset) + 5px)) rotate(-6deg); }
+      60% { transform: translate(-15px, var(--y-offset)) rotate(-1deg); }
+      100% { transform: translate(0px, var(--y-offset)); }
+    }
+
+    .react-tier-4 {
+      animation: tier4 0.7s cubic-bezier(0.08, 0.82, 0.17, 1) forwards !important;
+    }
+    @keyframes tier4 {
+      0% { transform: translate(0px, var(--y-offset)); filter: brightness(2.5) drop-shadow(0 0 20px rgba(239,68,68,1)); }
+      12% { transform: translate(-95px, calc(var(--y-offset) + 12px)) rotate(-12deg); }
+      40% { transform: translate(-40px, calc(var(--y-offset) + 3px)) rotate(-4deg); }
+      80% { transform: translate(-10px, var(--y-offset)) rotate(-1deg); }
+      100% { transform: translate(0px, var(--y-offset)); }
+    }
+
+    .react-tier-5-ground {
+      animation: tier5Ground 1.2s cubic-bezier(0.08, 0.82, 0.17, 1) forwards !important;
+    }
+    @keyframes tier5Ground {
+      0% { transform: translate(0px, 0px); filter: brightness(3) drop-shadow(0 0 30px #ef4444); }
+      15% { transform: translate(-180px, 0px) rotate(-15deg); }
+      40% { transform: translate(-120px, 0px) rotate(-5deg); }
+      100% { transform: translate(0px, 0px); }
+    }
+
+    .react-shatter {
+      animation: shatterStun 2.5s ease-in-out forwards !important;
+    }
+    @keyframes shatterStun {
+      0% { transform: translate(0px, var(--y-offset)) scaleY(1); filter: brightness(3) saturate(1.5) drop-shadow(0 0 35px #facc15); }
+      5% { transform: translate(-30px, calc(var(--y-offset) + 15px)) scaleY(0.85) rotate(-5deg); }
+      80% { transform: translate(-10px, calc(var(--y-offset) + 20px)) scaleY(0.75) rotate(-3deg); }
+      100% { transform: translate(0px, var(--y-offset)) scaleY(1); }
+    }
+
+    /* Ring Shockwave FX */
+    .shockwave {
+      animation: wave 0.6s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+    }
+    @keyframes wave {
+      0% { transform: scale(0.2); opacity: 1; border-width: 8px; }
+      100% { transform: scale(2.2); opacity: 0; border-width: 1px; }
+    }
+
+    /* Text damage floats */
+    .damage-float {
+      animation: damageFloat 1s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+    }
+    @keyframes damageFloat {
+      0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+      20% { transform: translate(var(--dx), -40px) scale(1.1); opacity: 1; }
+      100% { transform: translate(calc(var(--dx) * 1.5), -110px) scale(0.9); opacity: 0; }
+    }
+
+    /* Neon glows */
+    .glow-green { box-shadow: 0 0 15px rgba(34, 197, 94, 0.5); }
+    .glow-yellow { box-shadow: 0 0 15px rgba(250, 204, 21, 0.5); }
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen flex flex-col antialiased overflow-x-hidden">
+
+  <!-- Header -->
+  <header class="border-b border-gray-800 bg-gray-950 px-6 py-4 flex flex-wrap items-center justify-between gap-4 z-10 shadow-lg">
+    <div class="flex items-center gap-3">
+      <div class="bg-gradient-to-br from-yellow-500 to-amber-700 w-10 h-10 rounded-lg flex items-center justify-center text-white font-bold text-xl shadow-md">
+        金
+      </div>
+      <div>
+        <h1 class="text-xl font-bold tracking-wider text-amber-400">POISE COMBAT SIMULATOR</h1>
+        <p class="text-xs text-gray-400 uppercase tracking-widest font-semibold">Matrioshka Games • 韧性与受击反馈验证端</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+    
+    <!-- Left Column: Unreal Canvas Visualizer (8 Cols) -->
+    <main class="lg:col-span-8 flex flex-col bg-gray-900/50 relative border-r border-gray-800">
+      
+      <!-- Top Screen Bar Block (Green Bar from MSP Sketch) -->
+      <div class="p-6 bg-gray-950/80 border-b border-gray-800 flex flex-col gap-3 shadow-md">
+
+        <!-- Green Bar (Poise Damage Meter) -->
+        <div class="w-full">
+          <div class="flex justify-between text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1">
+            <span><i class="fa-solid fa-gauge-high mr-1"></i> Poise Damage Meter (韧性伤害累积条)</span>
+            <div>
+              <span id="lockoutTimerLabel" class="text-yellow-400 mr-2 opacity-0 code-font"><i class="fa-solid fa-clock mr-0.5"></i> DECAY DELAY: 1.5s</span>
+              <span id="poiseText" class="code-font text-emerald-300">0.0 / 100.0</span>
+            </div>
+          </div>
+          <div class="w-full h-6 bg-gray-900 rounded border border-emerald-950/50 overflow-hidden relative glow-green">
+            <!-- Active Fill -->
+            <div id="poiseBar" class="h-full bg-gradient-to-r from-emerald-600 to-teal-400 transition-all duration-75" style="width: 0%;"></div>
+            
+            <!-- Lockout Flash Overlay -->
+            <div id="lockoutOverlay" class="absolute inset-0 bg-yellow-400/10 opacity-0 transition-opacity pointer-events-none"></div>
+            
+            <!-- Threshold Markers -->
+            <div class="absolute inset-0 flex justify-between pointer-events-none">
+              <div class="border-l border-white/20 h-full w-px" style="margin-left: 20%;"></div>
+              <div class="border-l border-white/20 h-full w-px" style="margin-left: 40%;"></div>
+              <div class="border-l border-white/20 h-full w-px" style="margin-left: 60%;"></div>
+              <div class="border-l border-white/20 h-full w-px" style="margin-left: 80%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MSP Sketch Yellow/Orange Segments (Hit React Levels) -->
+        <div class="grid grid-cols-5 gap-2 mt-1 select-none">
+          <!-- Segment 1 -->
+          <div id="seg-1" class="border border-yellow-500/30 bg-yellow-500/5 rounded p-2 text-center transition-all duration-200">
+            <span class="block text-[10px] font-bold text-yellow-500 tracking-wider">METER 0 - 20%</span>
+            <span class="block text-xs font-semibold text-gray-300 mt-0.5 uppercase">Hitreact 1</span>
+            <span class="text-[9px] text-gray-500 block leading-tight">Light Tap (轻微受击)</span>
+          </div>
+          <!-- Segment 2 -->
+          <div id="seg-2" class="border border-yellow-500/30 bg-yellow-500/5 rounded p-2 text-center transition-all duration-200">
+            <span class="block text-[10px] font-bold text-yellow-500 tracking-wider">METER 20 - 40%</span>
+            <span class="block text-xs font-semibold text-gray-300 mt-0.5 uppercase">Hitreact 2</span>
+            <span class="text-[9px] text-gray-500 block leading-tight">Small Hit (小幅度退)</span>
+          </div>
+          <!-- Segment 3 -->
+          <div id="seg-3" class="border border-yellow-500/30 bg-yellow-500/5 rounded p-2 text-center transition-all duration-200">
+            <span class="block text-[10px] font-bold text-yellow-500 tracking-wider">METER 40 - 60%</span>
+            <span class="block text-xs font-semibold text-gray-300 mt-0.5 uppercase">Hitreact 3</span>
+            <span class="text-[9px] text-gray-500 block leading-tight">Medium Hit (中度僵直)</span>
+          </div>
+          <!-- Segment 4 -->
+          <div id="seg-4" class="border border-yellow-500/30 bg-yellow-500/5 rounded p-2 text-center transition-all duration-200">
+            <span class="block text-[10px] font-bold text-yellow-500 tracking-wider">METER 60 - 80%</span>
+            <span class="block text-xs font-semibold text-gray-300 mt-0.5 uppercase">Hitreact 4</span>
+            <span class="text-[9px] text-gray-500 block leading-tight">Heavy Hit (重度击退)</span>
+          </div>
+          <!-- Segment 5 -->
+          <div id="seg-5" class="border border-orange-500/30 bg-orange-500/5 rounded p-2 text-center transition-all duration-200 relative overflow-hidden">
+            <span class="block text-[10px] font-bold text-orange-500 tracking-wider">METER 80 - 100%</span>
+            <span class="block text-xs font-semibold text-gray-300 mt-0.5 uppercase">Hitreact 5</span>
+            <span class="text-[9px] text-orange-400 font-medium block leading-tight">Always Slide/Knockback</span>
+            <!-- Orange flash accent -->
+            <div class="absolute right-1 top-1 text-[8px] text-orange-400 animate-pulse"><i class="fa-solid fa-circle-exclamation"></i></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Main Visualizer Area -->
+      <div class="flex-1 unreal-grid flex flex-col justify-between items-center relative overflow-hidden p-6 min-h-[400px]">
+        
+        <!-- Status floating label -->
+        <div class="absolute top-4 left-4 bg-gray-950/80 border border-gray-800 p-3 rounded-lg flex flex-col gap-1 text-xs shadow-md">
+          <div class="flex items-center gap-1.5 text-gray-400">
+            <span>Target State:</span>
+            <span id="targetStateLabel" class="font-bold text-emerald-400 uppercase tracking-wider">Normal</span>
+          </div>
+        </div>
+
+        <!-- Persistent Combat Calculations Feed (Killfeed style) -->
+        <div class="absolute top-4 right-4 bg-gray-950/90 border border-gray-800 p-3 rounded-lg w-80 h-52 flex flex-col gap-1.5 text-xs shadow-2xl z-10 backdrop-blur-md">
+          <div class="text-[10px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-800/80 pb-1.5 flex justify-between items-center">
+            <span><i class="fa-solid fa-calculator text-amber-500 mr-1"></i> Calculation Live Feed</span>
+            <button id="clearKillfeed" class="text-[9px] text-gray-400 hover:text-white transition-colors uppercase"><i class="fa-solid fa-trash mr-0.5"></i> Clear</button>
+          </div>
+          <div id="killfeedList" class="flex-1 overflow-y-auto space-y-1.5 pr-1 font-mono text-[10px] text-gray-300 scrollbar-thin scrollbar-thumb-gray-800">
+            <div class="text-gray-500 italic">[Waiting for combat actions...]</div>
+          </div>
+        </div>
+
+        <!-- Floating damage text container -->
+        <div id="damageFloatContainer" class="absolute inset-0 pointer-events-none"></div>
+
+        <!-- Cultivator Render Stage -->
+        <div class="my-auto relative flex flex-col items-center justify-end w-full max-w-lg h-[260px]">
+          
+          <!-- Shadow Behind Cultivator -->
+          <div id="targetShadow" class="absolute w-28 h-3.5 bg-black/60 rounded-full blur-[3px] transition-all duration-300" style="transform: scale(1.0); opacity: 1.0; bottom: -8px;"></div>
+          
+          <!-- Shockwave VFX Trigger Circle -->
+          <div id="shockwaveRing" class="absolute w-48 h-48 rounded-full border-4 border-red-500/80 opacity-0 pointer-events-none scale-0"></div>
+
+          <!-- Dynamic Vector Cultivator Avatar (Fully Scalable SVG) -->
+          <div id="cultivatorAvatar" class="relative w-48 h-48 transition-all duration-100 ease-out origin-bottom select-none">
+            <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_10px_20px_rgba(0,0,0,0.6)]">
+              <!-- Flowing Spirit Ribbons -->
+              <path id="ribbonLeft" d="M30,40 Q10,35 5,50 T-15,60" fill="none" stroke="#f43f5e" stroke-width="2.5" opacity="0.8" stroke-dasharray="2,2"/>
+              <path id="ribbonRight" d="M70,40 Q90,35 95,50 T115,60" fill="none" stroke="#f43f5e" stroke-width="2.5" opacity="0.8" stroke-dasharray="2,2"/>
+              
+              <!-- Back Sword (The standard Flying Sword array weapon) -->
+              <g id="flyingSwordBack">
+                <rect x="47" y="5" width="6" height="40" rx="3" fill="#1e293b" stroke="#e2e8f0" stroke-width="1" transform="rotate(25 50 25)" />
+                <path d="M42,12 L58,12" stroke="#e2e8f0" stroke-width="1.5" transform="rotate(25 50 25)" />
+              </g>
+
+              <!-- Left Arm -->
+              <line id="armLeft" x1="50" y1="36" x2="28" y2="44" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/>
+              
+              <!-- Legs / Flight Robes -->
+              <g id="robes">
+                <!-- Loose floating traditional cultivator robes -->
+                <path d="M35,52 L50,85 L65,52 Z" fill="#475569" stroke="#1e293b" stroke-width="2"/>
+                <path d="M30,52 Q50,90 70,52 Z" fill="#334155" />
+              </g>
+
+              <!-- Body / Chest Armor Core (Meridian channels) -->
+              <rect x="38" y="32" width="24" height="24" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/>
+              <!-- Glowing Golden Core channel center -->
+              <circle cx="50" cy="42" r="5" fill="#eab308" class="animate-pulse" id="meridianCore"/>
+
+              <!-- Right Arm wielding Flying Sword -->
+              <g id="armRightGroup">
+                <line x1="50" y1="36" x2="72" y2="44" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/>
+                <!-- Glowing Sword Ray -->
+                <path d="M72,44 L95,15" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+              </g>
+
+              <!-- Traditional Cultivator Head & Hair Bun -->
+              <g id="headGroup">
+                <!-- Hair bun (Guan) -->
+                <circle cx="50" cy="11" r="5" fill="#0f172a" stroke="#eab308" stroke-width="1"/>
+                <line x1="45" y1="11" x2="55" y2="11" stroke="#eab308" stroke-width="1.5"/>
+                <!-- Head -->
+                <circle cx="50" cy="22" r="9" fill="#f8fafc" stroke="#1e293b" stroke-width="2"/>
+                <!-- Closed eyes serene/focused mask -->
+                <path d="M45,21 Q47,23 49,21" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M51,21 Q53,23 55,21" fill="none" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/>
+              </g>
+            </svg>
+          </div>
+
+        </div>
+
+        <!-- Ground Platform / Dust Ring -->
+        <div class="w-full flex flex-col items-center">
+          <!-- Ground Level Reference Line -->
+          <div class="w-3/4 h-px bg-gradient-to-r from-transparent via-gray-800 to-transparent mt-2"></div>
+        </div>
+
+      </div>
+
+      <!-- Quick Action Bar -->
+      <div class="p-6 bg-gray-950/90 border-t border-gray-800 flex flex-wrap items-center justify-between gap-4 shadow-inner">
+        <div class="flex items-center gap-4">
+          <button id="hitButton" class="px-8 py-4 bg-gradient-to-r from-red-600 to-orange-500 hover:from-red-500 hover:to-orange-400 active:scale-95 text-white font-bold rounded-lg shadow-lg flex items-center gap-3 transition-all tracking-wider text-base uppercase">
+            <i class="fa-solid fa-burst text-lg"></i> Hit Target (受击)
+          </button>
+          
+          <button id="autoAttackButton" class="px-4 py-4 bg-gray-900 border border-gray-800 hover:bg-gray-800 rounded-lg text-sm font-semibold text-gray-300 flex items-center gap-2 transition-colors">
+            <i class="fa-solid fa-play"></i> <span>Auto Attack On</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <button id="resetButton" class="px-4 py-2 text-xs font-semibold text-gray-400 hover:text-white hover:bg-gray-900 border border-transparent hover:border-gray-800 rounded transition-all">
+            <i class="fa-solid fa-rotate-left mr-1"></i> Reset Core
+          </button>
+          <div class="text-right">
+            <div class="text-[10px] text-gray-500 uppercase font-semibold">Calculated Impact</div>
+            <div id="quickImpactVal" class="text-lg font-bold text-amber-400 code-font">4.17 Received</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Right Column: Settings, Formulas & Live Terminal (4 Cols) -->
+    <aside class="lg:col-span-4 flex flex-col bg-gray-950 overflow-y-auto max-h-[calc(100vh-73px)] border-t lg:border-t-0 border-gray-800">
+      
+      <!-- Panel Header Tabs -->
+      <div class="flex border-b border-gray-800 bg-gray-950">
+        <button class="flex-1 py-3 px-4 text-xs font-bold tracking-wider text-amber-400 border-b-2 border-amber-400 uppercase">
+          <i class="fa-solid fa-sliders mr-1.5"></i> Control Rig
+        </button>
+      </div>
+
+      <!-- Settings Panel -->
+      <div class="p-6 flex flex-col gap-6">
+        
+        <!-- Explanation Header of Poise Rule Set -->
+        <div class="bg-gray-900/60 p-4 rounded-xl border border-gray-800/80">
+          <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Meter-Driven Combat Setup</label>
+          <p class="text-[11px] text-gray-400 leading-relaxed">
+            Hit reaction levels (1-5) are determined dynamically by where the Poise Damage Meter sits immediately after receiving the hit. Hitting the target with heavy damage pushes them up the segments, making them play increasingly severe root-motion animations.
+          </p>
+        </div>
+
+        <!-- Section: Attacker Parameters -->
+        <div>
+          <h3 class="text-xs font-bold text-orange-500 uppercase tracking-widest mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Attacker Parameters
+          </h3>
+          <div class="space-y-4">
+            
+            <!-- Base Poise Damage -->
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-gray-300 font-medium">Poise Damage</span>
+                <span id="sliderValDbase" class="font-bold text-orange-400 code-font">18.0</span>
+              </div>
+              <input type="range" id="sliderDbase" min="1" max="100" value="18" class="w-full accent-orange-500 bg-gray-800 h-1.5 rounded-lg appearance-none cursor-pointer">
+              <span class="text-[9px] text-gray-500 block mt-1">Configured raw poise damage for the selected ability.</span>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Divider -->
+        <div class="h-px bg-gray-800"></div>
+
+        <!-- Section: Defender Parameters -->
+        <div>
+          <h3 class="text-xs font-bold text-sky-400 uppercase tracking-widest mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved"></i> Defender Parameters
+          </h3>
+          <div class="space-y-4">
+            
+            <!-- Poise Damage Resistance (R_poise) -->
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-gray-300 font-medium">Poise Resistance</span>
+                <span id="sliderValRpoise" class="font-bold text-sky-400 code-font">20</span>
+              </div>
+              <input type="range" id="sliderRpoise" min="0" max="150" value="20" class="w-full accent-sky-500 bg-gray-800 h-1.5 rounded-lg appearance-none cursor-pointer">
+              <span class="text-[9px] text-gray-500 block mt-1">Reduces incoming poise damage and scales the decay rate.</span>
+            </div>
+
+            <!-- Max Poise (P_max) -->
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-gray-300 font-medium">Max Poise</span>
+                <span id="sliderValPmax" class="font-bold text-sky-400 code-font">100</span>
+              </div>
+              <input type="range" id="sliderPmax" min="50" max="300" step="10" value="100" class="w-full accent-sky-500 bg-gray-800 h-1.5 rounded-lg appearance-none cursor-pointer">
+              <span class="text-[9px] text-gray-500 block mt-1">Shatter point capacity of the main poise meter.</span>
+            </div>
+
+            <!-- Lockout Duration / Decay Rates -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Poise Decay Delay</label>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" id="inputLockout" value="3.0" step="0.5" class="w-full bg-gray-900 border border-gray-800 rounded p-1 text-xs text-amber-400 code-font">
+                  <span class="text-xs text-gray-500">s</span>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Poise Decay Rate</label>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" id="inputDecay" value="15" step="5" class="w-full bg-gray-900 border border-gray-800 rounded p-1 text-xs text-emerald-400 code-font">
+                  <span class="text-xs text-gray-500">pt/s</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Formula Dashboard Overlay card -->
+        <div class="bg-gray-900/80 border border-gray-800 rounded-xl p-4 mt-2">
+          <div class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+            <span>Live Calculation Metrics</span>
+            <span class="text-[10px] bg-gray-800 text-gray-300 px-1.5 py-0.5 rounded code-font">REALTIME</span>
+          </div>
+          <div class="space-y-2 text-xs code-font">
+            <div class="flex justify-between border-b border-gray-800/40 pb-1">
+              <span class="text-gray-500">Poise Damage Received:</span>
+              <span id="formulaPrec" class="text-orange-400 font-semibold">15.00</span>
+            </div>
+            <div class="flex justify-between border-b border-gray-800/40 pb-1">
+              <span class="text-gray-500">Active Decay Delay:</span>
+              <span id="formulaLockout" class="text-amber-400 font-semibold">2.50s</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">Active Decay Rate:</span>
+              <span id="formulaDecay" class="text-emerald-400 font-semibold">18.00 pts/s</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Real-Time Combat Logic Terminal -->
+      <div class="mt-auto border-t border-gray-800 bg-gray-950 flex flex-col h-48">
+        <div class="flex items-center justify-between px-4 py-2 border-b border-gray-800 bg-gray-950 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+          <span><i class="fa-solid fa-terminal mr-1"></i> Live Logic Terminal Output</span>
+          <button id="clearTerminal" class="text-gray-500 hover:text-gray-300 uppercase text-[9px]"><i class="fa-solid fa-trash mr-1"></i> Clear</button>
+        </div>
+        <div id="terminalLog" class="p-3 overflow-y-auto text-[10px] font-mono leading-relaxed space-y-1 text-emerald-500 bg-gray-950/60 flex-1 scrollbar-thin scrollbar-thumb-gray-800">
+          <div class="text-gray-500">[System Initialization Complete]...</div>
+          <div class="text-gray-500">[Awaiting incoming hit actions to evaluate stability arrays]...</div>
+        </div>
+      </div>
+
+    </aside>
+
+  </div>
+
+  <!-- Realtime simulation logic scripts -->
+  <script>
+    // System Variables Configuration (State Machine)
+    let currentPoise = 0.0;
+    let maxPoise = 100.0;
+    let isStaggered = false;
+    
+    // Timer handles
+    let lockoutTimer = 0.0;
+    let staggerDurationTimer = 0.0;
+    const defaultStaggerDuration = 2.5; // Stun duration
+
+    // Auto attacker setup
+    let isAutoAttacking = false;
+    let autoAttackInterval = null;
+
+    // Track state to avoid printing repetitive decay notices in the calculations feed
+    let isDecayingStateActive = false;
+
+    // DOM Elements Cache
+    const poiseBar = document.getElementById('poiseBar');
+    const poiseText = document.getElementById('poiseText');
+    const targetStateLabel = document.getElementById('targetStateLabel');
+    const quickImpactVal = document.getElementById('quickImpactVal');
+    const lockoutTimerLabel = document.getElementById('lockoutTimerLabel');
+    const lockoutOverlay = document.getElementById('lockoutOverlay');
+
+    // Live calculations feed cache
+    const killfeedList = document.getElementById('killfeedList');
+    const clearKillfeedBtn = document.getElementById('clearKillfeed');
+
+    // Vector Elements
+    const cultivatorAvatar = document.getElementById('cultivatorAvatar');
+    const targetShadow = document.getElementById('targetShadow');
+
+    // Controls
+    const hitButton = document.getElementById('hitButton');
+    const autoAttackButton = document.getElementById('autoAttackButton');
+    const resetButton = document.getElementById('resetButton');
+    const clearTerminalBtn = document.getElementById('clearTerminal');
+    const terminalLog = document.getElementById('terminalLog');
+
+    // Sliders
+    const sliderDbase = document.getElementById('sliderDbase');
+    const sliderRpoise = document.getElementById('sliderRpoise');
+    const sliderPmax = document.getElementById('sliderPmax');
+    const inputLockout = document.getElementById('inputLockout');
+    const inputDecay = document.getElementById('inputDecay');
+
+    // Formula displays
+    const formulaPrec = document.getElementById('formulaPrec');
+    const formulaLockout = document.getElementById('formulaLockout');
+    const formulaDecay = document.getElementById('formulaDecay');
+
+    // Dynamic UI Value Updates
+    function updateValDisplay(id, val) {
+      document.getElementById(id).innerText = val;
+    }
+
+    // Set height parameters corresponding to standardized ground state
+    function syncMovementAesthetics() {
+      targetShadow.style.transform = "scale(1.0)";
+      targetShadow.style.opacity = "1.0";
+      cultivatorAvatar.style.setProperty('--y-offset', '0px');
+      cultivatorAvatar.style.transform = 'translateY(0px)';
+    }
+
+    // Interactive Terminal Output Helper
+    function logToTerminal(message, type = 'normal') {
+      const colorMap = {
+        'normal': 'text-emerald-400',
+        'hit': 'text-orange-400 font-semibold',
+        'lockout': 'text-yellow-400',
+        'recovery': 'text-sky-300',
+        'shatter': 'text-red-500 font-bold animate-pulse',
+        'stat': 'text-purple-400'
+      };
+      
+      const p = document.createElement('div');
+      p.className = `${colorMap[type] || 'text-gray-300'}`;
+      p.innerHTML = `<span class="text-gray-600 font-semibold select-none">[${new Date().toLocaleTimeString()}]</span> ${message}`;
+      
+      terminalLog.appendChild(p);
+      terminalLog.scrollTop = terminalLog.scrollHeight;
+    }
+
+    // Persistent Calculation Killfeed Output Helper
+    function pushToKillfeed(message, type = 'normal') {
+      const colorMap = {
+        'hit': 'text-amber-400 font-semibold border-l-2 border-amber-500 pl-1',
+        'lockout': 'text-yellow-500/90 pl-1',
+        'decay': 'text-emerald-400/80 pl-1',
+        'shatter': 'text-red-400 font-bold border-l-2 border-red-500 pl-1 animate-pulse',
+        'recover': 'text-sky-400 pl-1'
+      };
+
+      // Remove default message if present
+      if (killfeedList.querySelector('span') || killfeedList.innerText.includes('Waiting for')) {
+        killfeedList.innerHTML = '';
+      }
+
+      const entry = document.createElement('div');
+      entry.className = `py-0.5 leading-tight ${colorMap[type] || 'text-gray-300'}`;
+      entry.innerHTML = message;
+
+      killfeedList.appendChild(entry);
+      killfeedList.scrollTop = killfeedList.scrollHeight;
+    }
+
+    // Compute dynamic mathematical terms
+    function getAttackerStats() {
+      return {
+        Dbase: parseFloat(sliderDbase.value)
+      };
+    }
+
+    // Compute active defender variables
+    function getDefenderStats() {
+      return {
+        Rpoise: parseFloat(sliderRpoise.value),
+        Pmax: parseFloat(sliderPmax.value),
+        TbaseLockout: parseFloat(inputLockout.value),
+        DecayBase: parseFloat(inputDecay.value)
+      };
+    }
+
+    // Formulas defined in system specs
+    function calculateSystemMetrics() {
+      const att = getAttackerStats();
+      const def = getDefenderStats();
+
+      // Formula A: Effective Poise Received
+      const resCoefficient = 100.0 / (100.0 + def.Rpoise);
+      const P_received = att.Dbase * resCoefficient;
+
+      // Formula B: Poise Decay Delay
+      const T_lockout = def.TbaseLockout * resCoefficient;
+
+      // Formula C: Active Poise Decay Rate
+      const Decay = def.DecayBase * (1.0 + (def.Rpoise / 100.0));
+
+      // Sync display math formulas
+      formulaPrec.innerText = P_received.toFixed(2);
+      formulaLockout.innerText = T_lockout.toFixed(2) + 's';
+      formulaDecay.innerText = Decay.toFixed(2) + ' pts/s';
+      
+      quickImpactVal.innerText = P_received.toFixed(1) + " Received";
+
+      return { P_received, T_lockout, Decay };
+    }
+
+    // Highlights active thresholds in our sketch's orange/yellow segments
+    function syncSegmentAesthetics() {
+      const percent = (currentPoise / maxPoise) * 100;
+      
+      // Reset all
+      for(let i=1; i<=5; i++) {
+        const seg = document.getElementById(`seg-${i}`);
+        seg.className = seg.className.replace(' border-yellow-400 bg-yellow-400/20 glow-yellow border-orange-500 bg-orange-500/20', ' border-yellow-500/30 bg-yellow-500/5');
+        seg.style.transform = 'scale(1)';
+      }
+
+      if (isStaggered) {
+        // Highlight all in a red shattered pulse
+        for(let i=1; i<=5; i++) {
+          const seg = document.getElementById(`seg-${i}`);
+          seg.className += ' border-red-500/50 bg-red-500/10 scale-[0.98]';
+        }
+        return;
+      }
+
+      // Turn on segment based on current poise
+      if (percent > 0 && percent <= 20) {
+        document.getElementById('seg-1').className = document.getElementById('seg-1').className.replace('border-yellow-500/30 bg-yellow-500/5', 'border-yellow-400 bg-yellow-400/20 shadow-md');
+        document.getElementById('seg-1').style.transform = 'scale(1.03)';
+      } else if (percent > 20 && percent <= 40) {
+        document.getElementById('seg-2').className = document.getElementById('seg-2').className.replace('border-yellow-500/30 bg-yellow-500/5', 'border-yellow-400 bg-yellow-400/20 shadow-md');
+        document.getElementById('seg-2').style.transform = 'scale(1.03)';
+      } else if (percent > 40 && percent <= 60) {
+        document.getElementById('seg-3').className = document.getElementById('seg-3').className.replace('border-yellow-500/30 bg-yellow-500/5', 'border-yellow-400 bg-yellow-400/20 shadow-md');
+        document.getElementById('seg-3').style.transform = 'scale(1.03)';
+      } else if (percent > 60 && percent <= 80) {
+        document.getElementById('seg-4').className = document.getElementById('seg-4').className.replace('border-yellow-500/30 bg-yellow-500/5', 'border-yellow-400 bg-yellow-400/20 shadow-md');
+        document.getElementById('seg-4').style.transform = 'scale(1.03)';
+      } else if (percent > 80 && percent <= 100) {
+        document.getElementById('seg-5').className = document.getElementById('seg-5').className.replace('border-orange-500/30 bg-orange-500/5', 'border-orange-500 bg-orange-500/20 shadow-md');
+        document.getElementById('seg-5').style.transform = 'scale(1.04)';
+      }
+    }
+
+    // Trigger floating damage text exactly like active combat visualizers
+    function spawnDamageFloat(poiseDmg, tierVal) {
+      const container = document.getElementById('damageFloatContainer');
+      const floatEl = document.createElement('div');
+      
+      const randomDx = (Math.random() * 80 - 40) + 'px';
+      floatEl.style.setProperty('--dx', randomDx);
+      floatEl.className = 'absolute left-1/2 bottom-1/2 damage-float pointer-events-none select-none z-30 font-bold';
+      
+      // Tier colors
+      let txtColor = 'text-white';
+      let tierLabel = '';
+      if (tierVal === 1) { txtColor = 'text-yellow-100'; tierLabel = ' (Light)'; }
+      else if (tierVal === 2) { txtColor = 'text-yellow-300'; tierLabel = ' (Small)'; }
+      else if (tierVal === 3) { txtColor = 'text-amber-400'; tierLabel = ' (Medium)'; }
+      else if (tierVal === 4) { txtColor = 'text-orange-500'; tierLabel = ' (Heavy)'; }
+      else if (tierVal === 5) { txtColor = 'text-red-500'; tierLabel = ' (HUGE STRIKE!)'; }
+
+      floatEl.innerHTML = `
+        <div class="flex flex-col items-center">
+          <span class="text-xl ${txtColor} drop-shadow-[0_2px_4px_rgba(0,0,0,1)] font-extrabold">+${poiseDmg.toFixed(1)} POISE</span>
+          <span class="text-[10px] text-white/80 px-1 py-0.5 rounded bg-black/60 uppercase font-mono tracking-wider">Tier ${tierVal}${tierLabel}</span>
+        </div>
+      `;
+      
+      container.appendChild(floatEl);
+      setTimeout(() => floatEl.remove(), 1000);
+    }
+
+    // Trigger ring shockwave effect
+    function triggerShockwave(severity) {
+      const ring = document.getElementById('shockwaveRing');
+      
+      // Color and size based on hit strength
+      if (severity >= 4) {
+        ring.style.borderColor = '#ef4444'; // Red
+      } else if (severity >= 2) {
+        ring.style.borderColor = '#eab308'; // Yellow
+      } else {
+        ring.style.borderColor = '#38bdf8'; // Blue
+      }
+
+      ring.classList.add('shockwave');
+      setTimeout(() => {
+        ring.classList.remove('shockwave');
+      }, 600);
+    }
+
+    // Stagger / Barrier Break States (AC6 Shatter)
+    function triggerShatterStun() {
+      isStaggered = true;
+      staggerDurationTimer = defaultStaggerDuration;
+      currentPoise = maxPoise;
+      
+      targetStateLabel.innerText = "SHATTER STUNNED (破防)";
+      targetStateLabel.className = "font-bold text-red-500 uppercase tracking-wider animate-pulse";
+      
+      // UI / Visual Feedback
+      poiseBar.style.width = '100%';
+      poiseBar.className = 'h-full bg-gradient-to-r from-red-600 via-yellow-400 to-red-600 animate-pulse';
+      
+      // Play Stunned Animation State
+      cultivatorAvatar.className = 'relative w-44 h-44 react-shatter';
+
+      logToTerminal(`[MERIDIAN COLLAPSE]: Poise Damage Meter maxed out! Played heavy shatter stun animation montage. Defensive variables zeroed out. Poise decay delay locked.`, 'shatter');
+      
+      // Log to persistent calculations feed
+      pushToKillfeed(`⚡ <strong>METER MAXED (${maxPoise.toFixed(0)})</strong><br>↳ [SHATTER STUN TRIGGERED] duration: ${defaultStaggerDuration}s`, 'shatter');
+      
+      triggerShockwave(5);
+    }
+
+    // Recovery Routine
+    function recoverFromStagger() {
+      isStaggered = false;
+      currentPoise = 0.0;
+      staggerDurationTimer = 0.0;
+      lockoutTimer = 0.0;
+      isDecayingStateActive = false;
+
+      targetStateLabel.innerText = "Normal";
+      targetStateLabel.className = "font-bold text-emerald-400 uppercase tracking-wider";
+      
+      poiseBar.className = 'h-full bg-gradient-to-r from-emerald-600 to-teal-400 transition-all duration-75';
+      poiseBar.style.width = '0%';
+      poiseText.innerText = `0.0 / ${maxPoise.toFixed(1)}`;
+      
+      // Reset avatar default styling
+      cultivatorAvatar.className = 'relative w-48 h-48';
+      
+      logToTerminal(`[RECOVERY]: Stagger duration completed. Resetting active meridians and clearing Poise Damage Meter.`, 'recovery');
+      pushToKillfeed(`🛡️ Stun recovered. Meter flushed to 0.0`, 'recover');
+      syncSegmentAesthetics();
+    }
+
+    // Core combat execution on incoming hit
+    function applyPoiseHit() {
+      if (isStaggered) {
+        logToTerminal(`[ATTACK SHIELDED]: Target is currently stun-locked. All additional poise calculations frozen.`, 'normal');
+        return;
+      }
+
+      isDecayingStateActive = false; // Reset decay statement lock so new steps can print
+
+      // 1. Calculate the math
+      const metrics = calculateSystemMetrics();
+      const def = getDefenderStats();
+
+      // 2. Compute dynamic variables
+      const P_received = metrics.P_received;
+      const T_lockout = metrics.T_lockout;
+
+      // Calculate starting/ending percentage for step visualizer
+      const startPoise = currentPoise;
+
+      // 3. Update Poise Damage values (cumulative check)
+      currentPoise = Math.min(def.Pmax, currentPoise + P_received);
+      poiseBar.style.width = `${(currentPoise / def.Pmax) * 100}%`;
+      poiseText.innerText = `${currentPoise.toFixed(1)} / ${def.Pmax.toFixed(1)}`;
+
+      // 4. Reset lockout timer
+      lockoutTimer = T_lockout;
+      lockoutTimerLabel.style.opacity = '1';
+      lockoutTimerLabel.innerHTML = `<i class="fa-solid fa-clock mr-0.5"></i> DECAY DELAY: ${lockoutTimer.toFixed(2)}s`;
+      lockoutOverlay.style.opacity = '1';
+
+      // 5. Select Hit Reaction Tier (Meter-Driven Setup from MSP Sketch)
+      let tier = 1;
+      let displayMsg = '';
+      const activePercent = (currentPoise / def.Pmax) * 100;
+      
+      if (activePercent <= 20) {
+        tier = 1;
+        displayMsg = 'Tier 1 (Light Tap / 1级受击)';
+      } else if (activePercent <= 40) {
+        tier = 2;
+        displayMsg = 'Tier 2 (Small Hit / 2级受击)';
+      } else if (activePercent <= 60) {
+        tier = 3;
+        displayMsg = 'Tier 3 (Medium Hit / 3级受击)';
+      } else if (activePercent <= 80) {
+        tier = 4;
+        displayMsg = 'Tier 4 (Heavy Hit / 4级受击)';
+      } else {
+        tier = 5;
+        displayMsg = 'Tier 5 (Huge Hit / 5级受击)';
+      }
+
+      // Play Root motion simulation animation
+      cultivatorAvatar.className = 'relative w-48 h-48'; // Clear old animations
+      void cultivatorAvatar.offsetWidth; // Force Reflow
+      
+      if (tier === 1) cultivatorAvatar.classList.add('react-tier-1');
+      else if (tier === 2) cultivatorAvatar.classList.add('react-tier-2');
+      else if (tier === 3) cultivatorAvatar.classList.add('react-tier-3');
+      else if (tier === 4) cultivatorAvatar.classList.add('react-tier-4');
+      else if (tier === 5) {
+        cultivatorAvatar.classList.add('react-tier-5-ground');
+      }
+
+      // Trigger FX
+      spawnDamageFloat(P_received, tier);
+      triggerShockwave(tier);
+      syncSegmentAesthetics();
+
+      // Log to live graphical calculation feed (Killfeed) with clean designer names
+      const resFormulaStr = `${sliderDbase.value} × [100 / (100 + ${def.Rpoise})] = <strong>${P_received.toFixed(2)} Poise Damage Received</strong>`;
+      const meterSumStr = `Meter: ${startPoise.toFixed(1)} ➔ ${currentPoise.toFixed(1)} (${activePercent.toFixed(1)}%)`;
+      pushToKillfeed(`💥 <strong>HIT RECEIVED</strong><br>↳ Raw: ${resFormulaStr}<br>↳ Status: ${meterSumStr}<br>↳ React: Tier ${tier} (Poise Decay Delay: ${T_lockout.toFixed(2)}s)`, 'hit');
+
+      // Log results to terminal
+      logToTerminal(`[HIT EFFECTIVE]: Received +${P_received.toFixed(2)} Poise Damage. Meter filled to: ${activePercent.toFixed(1)}%. Triggered: ${displayMsg}`, 'hit');
+
+      // Check if max poise is breached
+      if (currentPoise >= def.Pmax) {
+        triggerShatterStun();
+      }
+    }
+
+    // Game loop tick calculations (Runs on browser animation tick for perfect precision)
+    let lastTime = performance.now();
+    
+    // Compute dynamic mathematical terms
+    function getAttackerStats() {
+      return {
+        Dbase: parseFloat(sliderDbase.value)
+      };
+    }
+
+    // Compute active defender variables
+    function getDefenderStats() {
+      return {
+        Rpoise: parseFloat(sliderRpoise.value),
+        Pmax: parseFloat(sliderPmax.value),
+        TbaseLockout: parseFloat(inputLockout.value),
+        DecayBase: parseFloat(inputDecay.value)
+      };
+    }
+
+    // Formulas defined in system specs
+    function calculateSystemMetrics() {
+      const att = getAttackerStats();
+      const def = getDefenderStats();
+
+      // Formula A: Effective Poise Received
+      const resCoefficient = 100.0 / (100.0 + def.Rpoise);
+      const P_received = att.Dbase * resCoefficient;
+
+      // Formula B: Poise Decay Delay
+      const T_lockout = def.TbaseLockout * resCoefficient;
+
+      // Formula C: Active Poise Decay Rate
+      const Decay = def.DecayBase * (1.0 + (def.Rpoise / 100.0));
+
+      // Sync display math formulas
+      formulaPrec.innerText = P_received.toFixed(2);
+      formulaLockout.innerText = T_lockout.toFixed(2) + 's';
+      formulaDecay.innerText = Decay.toFixed(2) + ' pts/s';
+      
+      quickImpactVal.innerText = P_received.toFixed(1) + " Received";
+
+      return { P_received, T_lockout, Decay };
+    }
+
+    function updateSimulationLoop(now) {
+      const deltaTime = (now - lastTime) / 1000; // in seconds
+      lastTime = now;
+
+      const def = getDefenderStats();
+
+      // 1. Stagger Timer management
+      if (isStaggered) {
+        staggerDurationTimer -= deltaTime;
+        if (staggerDurationTimer <= 0.0) {
+          recoverFromStagger();
+        }
+      } else {
+        // 2. Lockout and decay processing
+        if (lockoutTimer > 0.0) {
+          lockoutTimer -= deltaTime;
+          lockoutTimerLabel.innerHTML = `<i class="fa-solid fa-clock mr-0.5"></i> DECAY DELAY: ${lockoutTimer.toFixed(2)}s`;
+          lockoutOverlay.style.opacity = Math.max(0, lockoutTimer / 3.0); // gradual fade
+        } else {
+          lockoutTimerLabel.style.opacity = '0';
+          lockoutOverlay.style.opacity = '0';
+
+          if (currentPoise > 0.0) {
+            // Apply Dynamic Decay formula (Formula C)
+            const Decay = def.DecayBase * (1.0 + (def.Rpoise / 100.0));
+            currentPoise = Math.max(0.0, currentPoise - (Decay * deltaTime));
+            
+            // Sync bars
+            poiseBar.style.width = `${(currentPoise / def.Pmax) * 100}%`;
+            poiseText.innerText = `${currentPoise.toFixed(1)} / ${def.Pmax.toFixed(1)}`;
+            
+            // Log to Calculation Feed when transition to decay starts
+            if (!isDecayingStateActive) {
+              isDecayingStateActive = true;
+              pushToKillfeed(`⏳ Poise Decay Delay ended. Decaying at <strong>-${Decay.toFixed(2)} pt/s</strong>`, 'decay');
+            }
+
+            syncSegmentAesthetics();
+          } else {
+            isDecayingStateActive = false;
+          }
+        }
+      }
+
+      requestAnimationFrame(updateSimulationLoop);
+    }
+
+    // Initialize Event Listeners
+    hitButton.addEventListener('click', applyPoiseHit);
+
+    // Dynamic state changing
+    resetButton.addEventListener('click', () => {
+      currentPoise = 0;
+      isStaggered = false;
+      lockoutTimer = 0;
+      isDecayingStateActive = false;
+      
+      poiseBar.style.width = '0%';
+      poiseText.innerText = `0.0 / ${maxPoise.toFixed(1)}`;
+      poiseBar.className = 'h-full bg-gradient-to-r from-emerald-600 to-teal-400 transition-all duration-75';
+
+      targetStateLabel.innerText = "Normal";
+      targetStateLabel.className = "font-bold text-emerald-400 uppercase tracking-wider";
+      
+      cultivatorAvatar.className = 'relative w-48 h-48';
+      
+      killfeedList.innerHTML = `<div class="text-gray-500 italic">[Waiting for combat actions...]</div>`;
+      logToTerminal(`[SYSTEM REBOOT]: Resetting player and targeting systems. Meridians fully cleared.`, 'normal');
+      syncSegmentAesthetics();
+    });
+
+    // Auto Attacker Engine
+    autoAttackButton.addEventListener('click', () => {
+      if (isAutoAttacking) {
+        isAutoAttacking = false;
+        clearInterval(autoAttackInterval);
+        autoAttackButton.innerHTML = `<i class="fa-solid fa-play"></i> <span>Auto Attack On</span>`;
+        autoAttackButton.className = "px-4 py-4 bg-gray-900 border border-gray-800 hover:bg-gray-800 rounded-lg text-sm font-semibold text-gray-300 flex items-center gap-2 transition-colors";
+        logToTerminal(`[AUTO PULSE STABILIZER]: Stopped simulated automation ticks.`, 'normal');
+      } else {
+        isAutoAttacking = true;
+        autoAttackButton.innerHTML = `<i class="fa-solid fa-pause text-amber-400"></i> <span class="text-amber-400">Auto Attack Off</span>`;
+        autoAttackButton.className = "px-4 py-4 bg-amber-500/10 border border-amber-500/50 hover:bg-amber-500/20 rounded-lg text-sm font-semibold text-gray-300 flex items-center gap-2 transition-colors";
+        
+        logToTerminal(`[AUTO PULSE STABILIZER]: Continuous attack pulse activated. Ticking every 1.1s...`, 'normal');
+        
+        autoAttackInterval = setInterval(() => {
+          applyPoiseHit();
+        }, 1100);
+      }
+    });
+
+    clearTerminalBtn.addEventListener('click', () => {
+      terminalLog.innerHTML = `<div class="text-gray-500">[Terminal output buffer cleared]</div>`;
+    });
+
+    clearKillfeedBtn.addEventListener('click', () => {
+      killfeedList.innerHTML = `<div class="text-gray-500 italic">[Combat calculation feed cleared]</div>`;
+    });
+
+    // Slider sync routines
+    function setupSliderSync(sliderEl, displayId, appendText = '') {
+      sliderEl.addEventListener('input', (e) => {
+        updateValDisplay(displayId, e.target.value + appendText);
+        calculateSystemMetrics();
+      });
+    }
+
+    setupSliderSync(sliderDbase, 'sliderValDbase');
+    setupSliderSync(sliderRpoise, 'sliderValRpoise');
+    
+    sliderPmax.addEventListener('input', (e) => {
+      maxPoise = parseFloat(e.target.value);
+      updateValDisplay('sliderValPmax', e.target.value);
+      calculateSystemMetrics();
+    });
+
+    inputLockout.addEventListener('change', calculateSystemMetrics);
+    inputDecay.addEventListener('change', calculateSystemMetrics);
+
+    // Start Simulation Loops on Window Loaded
+    window.onload = function() {
+      syncMovementAesthetics();
+      calculateSystemMetrics();
+      requestAnimationFrame(updateSimulationLoop);
+    };
+  </script>
+
+</body>
+</html>
